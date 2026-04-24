@@ -1,9 +1,13 @@
 const dotenv = require("dotenv");
 dotenv.config({ path: "./.env" });
 
+const validateEnv = require("./utils/validateEnv");
+validateEnv();
+
+const logger = require("./utils/logger");
+
 process.on("uncaughtException", (err) => {
-  console.error("UNCAUGHT EXCEPTION! 💥 Shutting down...");
-  console.error(err.name, err.message);
+  logger.fatal({ err }, "UNCAUGHT EXCEPTION! 💥 Shutting down...");
   process.exit(1);
 });
 
@@ -15,17 +19,19 @@ const DB = process.env.DATABASE_URL;
 mongoose.set("strictQuery", true);
 mongoose
   .connect(DB)
-  .then(() => console.log("DB connection successful!"))
-  .catch((err) => console.error("DB connection error:", err));
+  .then(() => logger.info("✅ DB connection successful!"))
+  .catch((err) => {
+    logger.fatal({ err }, "❌ DB connection error");
+    process.exit(1);
+  });
 
-const port = process.env.PORT || 3000;
+const port = process.env.PORT || 5000;
 const server = app.listen(port, () => {
-  console.log(`App running on port ${port}...`);
+  logger.info(`🚀 App running on port ${port} in ${process.env.NODE_ENV} mode`);
 });
 
 process.on("unhandledRejection", (err) => {
-  console.error("UNHANDLED REJECTION! 💥 Shutting down...");
-  console.error(err.name, err.message);
+  logger.fatal({ err }, "UNHANDLED REJECTION! 💥 Shutting down...");
   server.close(async () => {
     await mongoose.connection.close();
     process.exit(1);
@@ -33,10 +39,10 @@ process.on("unhandledRejection", (err) => {
 });
 
 process.on("SIGTERM", () => {
-  console.log("👋 SIGTERM RECEIVED. Shutting down gracefully");
+  logger.info("👋 SIGTERM RECEIVED. Shutting down gracefully");
   server.close(async () => {
     await mongoose.connection.close();
-    console.log("💥 Process terminated!");
+    logger.info("💥 Process terminated!");
   });
 });
 

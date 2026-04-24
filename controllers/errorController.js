@@ -1,4 +1,5 @@
 const AppError = require("../utils/appError");
+const logger = require("../utils/logger");
 
 const handleCastErrorDB = (err) =>
   new AppError(`Invalid ${err.path}: ${err.value}`, 400);
@@ -17,7 +18,7 @@ const handleValidationErrorDB = (err) => {
 };
 
 const handleZodError = (err) => {
-  const errors = err.errors.map((e) => `${e.path.join(".")}: ${e.message}`);
+  const errors = err.issues.map((e) => `${e.path.join(".")}: ${e.message}`);
   return new AppError(`Validation failed. ${errors.join(". ")}`, 400);
 };
 
@@ -30,7 +31,7 @@ const handlePayloadTooLargeError = () =>
 
 const sendErrorDevelopment = (err, req, res) => {
   if (req.log) req.log.error(err);
-  else console.error("ERROR 💥", err);
+  else logger.error(err, "ERROR 💥");
 
   res.status(err.statusCode).json({
     status: err.status,
@@ -42,7 +43,7 @@ const sendErrorDevelopment = (err, req, res) => {
 
 const sendErrorProduction = (err, req, res) => {
   if (req.log) req.log.error(err);
-  else console.error("ERROR 💥", err);
+  else logger.error(err, "ERROR 💥");
 
   if (err.isOperational) {
     res.status(err.statusCode).json({
@@ -64,7 +65,10 @@ module.exports = (err, req, res, next) => {
   if (process.env.NODE_ENV === "development") {
     sendErrorDevelopment(err, req, res);
   } else {
-    let error = Object.assign(err, {});
+    let error = Object.create(
+      Object.getPrototypeOf(err),
+      Object.getOwnPropertyDescriptors(err),
+    );
     error.message = err.message;
 
     if (error.name === "CastError") error = handleCastErrorDB(error);

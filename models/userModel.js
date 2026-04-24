@@ -4,6 +4,11 @@ const argon2 = require("argon2");
 
 const userSchema = new mongoose.Schema(
   {
+    name: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Name cannot exceed 100 characters"],
+    },
     email: {
       type: String,
       required: [true, "Please provide an email"],
@@ -21,11 +26,10 @@ const userSchema = new mongoose.Schema(
       enum: ["user", "admin"],
       default: "user",
     },
-    // NEW: Added the active field for the deleteMe controller
     active: {
       type: Boolean,
       default: true,
-      select: false, // Hides it from standard queries to keep payloads light
+      select: false,
     },
     lastLoginAt: Date,
     passwordChangedAt: Date,
@@ -38,13 +42,11 @@ const userSchema = new mongoose.Schema(
       transform: function (doc, ret) {
         delete ret.__v;
         delete ret.password;
-        // NEW: Secure the reset tokens from frontend exposure
         delete ret.passwordResetToken;
         delete ret.passwordResetExpiresAt;
         return ret;
       },
     },
-    // NEW: Added toObject to secure your server logs
     toObject: {
       transform: function (doc, ret) {
         delete ret.__v;
@@ -56,6 +58,12 @@ const userSchema = new mongoose.Schema(
     },
   },
 );
+
+// --- Indexes ---
+userSchema.index({ email: 1 });
+userSchema.index({ role: 1 });
+
+// --- Pre-save Hooks ---
 
 // Hash password before saving using Argon2
 userSchema.pre("save", async function (next) {
@@ -72,6 +80,14 @@ userSchema.pre("save", function (next) {
   this.passwordChangedAt = Date.now() - 1000;
   next();
 });
+
+// Filter out inactive users from all find queries
+userSchema.pre(/^find/, function (next) {
+  this.find({ active: { $ne: false } });
+  next();
+});
+
+// --- Instance Methods ---
 
 // Compare hashed passwords
 userSchema.methods.correctPassword = async function (

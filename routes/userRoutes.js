@@ -2,7 +2,6 @@ const express = require("express");
 const userController = require("../controllers/userController");
 const authController = require("../controllers/authController");
 const validate = require("../middlewares/validate");
-// Assuming you create a simple Zod schema for updating a profile
 const { updateMeSchema } = require("../validations/userValidation");
 
 const router = express.Router();

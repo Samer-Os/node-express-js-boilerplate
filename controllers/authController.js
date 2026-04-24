@@ -4,8 +4,11 @@ const { promisify } = require("util");
 const User = require("../models/userModel");
 const RefreshToken = require("../models/refreshTokenModel");
 const AppError = require("../utils/appError");
+const catchAsync = require("../utils/catchAsync");
+const sendEmail = require("../utils/email");
 
-// Helper: Generate Refresh Token
+// --- HELPERS ---
+
 const generateRandomTokenString = () => crypto.randomBytes(40).toString("hex");
 
 const generateRefreshToken = async (userId, ipAddress, userAgent) => {
@@ -40,17 +43,15 @@ const generateRefreshToken = async (userId, ipAddress, userAgent) => {
   });
 };
 
-// Helper: Sign JWT
 const signToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN,
   });
 };
 
-// Helper: Send Response with Tokens
 const createSendToken = async (user, statusCode, req, res) => {
   const accessToken = signToken(user._id);
-  const ipAddress = req.ip || req.connection.remoteAddress;
+  const ipAddress = req.ip;
   const userAgent = req.headers["user-agent"] || "";
 
   const refreshToken = await generateRefreshToken(
@@ -74,7 +75,7 @@ const createSendToken = async (user, statusCode, req, res) => {
     expires: refreshToken.expires,
   });
 
-  user.password = undefined;
+  // password is already hidden by the toJSON transform on the User model
 
   res.status(statusCode).json({
     status: "success",
@@ -88,16 +89,16 @@ const createSendToken = async (user, statusCode, req, res) => {
 
 // --- CORE AUTHENTICATION ---
 
-exports.signup = async (req, res, next) => {
+exports.signup = catchAsync(async (req, res, next) => {
   const newUser = await User.create({
     email: req.body.email,
     password: req.body.password,
   });
 
   await createSendToken(newUser, 201, req, res);
-};
+});
 
-exports.login = async (req, res, next) => {
+exports.login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
 
   const user = await User.findOne({ email }).select("+password");
@@ -110,9 +111,9 @@ exports.login = async (req, res, next) => {
   await user.save({ validateBeforeSave: false });
 
   await createSendToken(user, 200, req, res);
-};
+});
 
-exports.logout = async (req, res, next) => {
+exports.logout = catchAsync(async (req, res, next) => {
   const { refreshToken } = req.cookies;
 
   if (refreshToken) {
@@ -133,9 +134,9 @@ exports.logout = async (req, res, next) => {
   });
 
   res.status(200).json({ status: "success" });
-};
+});
 
-exports.refreshAuthToken = async (req, res, next) => {
+exports.refreshAuthToken = catchAsync(async (req, res, next) => {
   const tokenString = req.cookies?.refreshToken || req.body?.refreshToken;
 
   if (!tokenString) return next(new AppError("Refresh token required", 401));
@@ -149,16 +150,107 @@ exports.refreshAuthToken = async (req, res, next) => {
   const user = await User.findById(tokenDoc.user);
   if (!user) return next(new AppError("User not found", 401));
 
-  // Revoke old token to prevent reuse
+  // Revoke old token (rotation) to prevent reuse
   tokenDoc.revoked = true;
   await tokenDoc.save();
 
   await createSendToken(user, 200, req, res);
-};
+});
+
+// --- PASSWORD MANAGEMENT ---
+
+exports.forgotPassword = catchAsync(async (req, res, next) => {
+  const user = await User.findOne({ email: req.body.email });
+
+  if (!user) {
+    return next(new AppError("There is no user with that email address.", 404));
+  }
+
+  const resetToken = user.createPasswordResetToken();
+  await user.save({ validateBeforeSave: false });
+
+  const resetURL = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+  const message = `Forgot your password? Submit a request with your new password to: ${resetURL}\nIf you didn't forget your password, please ignore this email.`;
+
+  try {
+    await sendEmail({
+      email: user.email,
+      subject: "Your password reset token (valid for 10 minutes)",
+      text: message,
+    });
+
+    res.status(200).json({
+      status: "success",
+      message: "Token sent to email!",
+    });
+  } catch (err) {
+    user.passwordResetToken = undefined;
+    user.passwordResetExpiresAt = undefined;
+    await user.save({ validateBeforeSave: false });
+
+    return next(
+      new AppError(
+        "There was an error sending the email. Try again later.",
+        500,
+      ),
+    );
+  }
+});
+
+exports.resetPassword = catchAsync(async (req, res, next) => {
+  // Hash the token from the URL to compare with the stored hash
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(req.params.token)
+    .digest("hex");
+
+  const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpiresAt: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    return next(new AppError("Token is invalid or has expired.", 400));
+  }
+
+  user.password = req.body.password;
+  user.passwordResetToken = undefined;
+  user.passwordResetExpiresAt = undefined;
+  await user.save();
+
+  // Revoke all existing refresh tokens for security
+  await RefreshToken.updateMany(
+    { user: user._id, revoked: false },
+    { revoked: true, revokedAt: Date.now() },
+  );
+
+  await createSendToken(user, 200, req, res);
+});
+
+exports.changePassword = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user.id).select("+password");
+
+  if (
+    !(await user.correctPassword(req.body.currentPassword, user.password))
+  ) {
+    return next(new AppError("Your current password is wrong.", 401));
+  }
+
+  user.password = req.body.newPassword;
+  await user.save();
+
+  // Revoke all existing refresh tokens for security
+  await RefreshToken.updateMany(
+    { user: user._id, revoked: false },
+    { revoked: true, revokedAt: Date.now() },
+  );
+
+  await createSendToken(user, 200, req, res);
+});
 
 // --- MIDDLEWARES ---
 
-exports.protect = async (req, res, next) => {
+exports.protect = catchAsync(async (req, res, next) => {
   let token;
   if (req.headers.authorization?.startsWith("Bearer")) {
     token = req.headers.authorization.split(" ")[1];
@@ -174,14 +266,16 @@ exports.protect = async (req, res, next) => {
   if (!currentUser) return next(new AppError("User no longer exists.", 401));
   if (currentUser.changedPasswordAfter(decoded.iat)) {
     return next(
-      new AppError("User recently changed password! Please log in again.", 401),
+      new AppError(
+        "User recently changed password! Please log in again.",
+        401,
+      ),
     );
   }
 
   req.user = currentUser;
-  res.locals.user = currentUser;
   next();
-};
+});
 
 exports.restrictTo = (...roles) => {
   return (req, res, next) => {

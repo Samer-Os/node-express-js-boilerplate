@@ -20,17 +20,20 @@ class QueryHelper {
     return this;
   }
 
-  // NEW: Dynamic search that works for any model
+  // Dynamic search that works for any model
   search(searchableFields = []) {
     if (this.queryString.search && searchableFields.length > 0) {
-      const searchRegex = new RegExp(this.queryString.search, "i");
+      // Escape special regex characters to prevent ReDoS attacks
+      const escaped = this.queryString.search.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&",
+      );
+      const searchRegex = new RegExp(escaped, "i");
 
-      // Creates an array of conditions like: [{ title: /term/i }, { description: /term/i }]
       const searchConditions = searchableFields.map((field) => ({
         [field]: searchRegex,
       }));
 
-      // $or tells MongoDB to return the document if the search term matches ANY of the fields
       this.query = this.query.find({ $or: searchConditions });
     }
     return this;

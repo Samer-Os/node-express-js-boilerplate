@@ -1,7 +1,13 @@
 const express = require("express");
 const authController = require("../controllers/authController");
 const validate = require("../middlewares/validate");
-const { signupSchema, loginSchema } = require("../validations/authValidation");
+const {
+  signupSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  changePasswordSchema,
+} = require("../validations/authValidation");
 
 const router = express.Router();
 
@@ -9,12 +15,25 @@ const router = express.Router();
 router.post("/signup", validate(signupSchema), authController.signup);
 router.post("/login", validate(loginSchema), authController.login);
 router.post("/refresh", authController.refreshAuthToken);
+router.post(
+  "/forgot-password",
+  validate(forgotPasswordSchema),
+  authController.forgotPassword,
+);
+router.patch(
+  "/reset-password/:token",
+  validate(resetPasswordSchema),
+  authController.resetPassword,
+);
 
-// Authenticated Routes (But still auth-related)
-router.post("/logout", authController.protect, authController.logout);
+// Authenticated Routes
+router.use(authController.protect);
 
-// Standard Boilerplate Password Management (To be built out)
-// router.post("/forgot-password", authController.forgotPassword);
-// router.patch("/reset-password/:token", authController.resetPassword);
+router.post("/logout", authController.logout);
+router.patch(
+  "/change-password",
+  validate(changePasswordSchema),
+  authController.changePassword,
+);
 
 module.exports = router;

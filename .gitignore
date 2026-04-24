@@ -3,3 +3,9 @@ node_modules/
 .DS_Store
 logs/
 *.log
+dist/
+coverage/
+.vscode/
+.idea/
+*.swp
+*.swo
