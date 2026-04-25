@@ -1,8 +1,8 @@
 {
-  "name": "express-mongodb-starter",
+  "name": "enterprise-node-express-boilerplate",
   "version": "1.0.0",
   "private": true,
-  "description": "A production-ready Node.js, Express 5, and MongoDB backend boilerplate",
+  "description": "An enterprise-grade Node.js, Express 5, and MongoDB boilerplate",
   "main": "server.js",
   "engines": {
     "node": ">=18.0.0"

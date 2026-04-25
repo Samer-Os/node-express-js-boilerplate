@@ -1,12 +1,13 @@
-# Express MongoDB Starter
+# 🚀 Enterprise-Grade Node.js & Express Boilerplate
 
-A **production-ready**, world-class Node.js backend boilerplate built with **Express 5**, **MongoDB**, and modern best practices.
+A world-class, production-ready backend architecture built with Express 5, MongoDB, Zod, and Argon2.
 
 Clone, configure, and start building your API in minutes — not hours.
 
 ## Features
 
 ### 🔐 Authentication & Security
+
 - **Argon2** password hashing (winner of the Password Hashing Competition)
 - **JWT** access tokens (short-lived) + **Refresh token rotation** (long-lived, stored in DB)
 - **Session limiting** — max 5 active devices per user, oldest auto-revoked
@@ -20,6 +21,7 @@ Clone, configure, and start building your API in minutes — not hours.
 - **Soft-delete** — Users are deactivated, never hard-deleted
 
 ### 🛠 Developer Experience
+
 - **Express 5** — Native async error handling
 - **Zod** validation — Type-safe schema validation with auto-sanitization
 - **Pino** structured logging — Fast JSON logs with automatic sensitive field redaction
@@ -29,6 +31,7 @@ Clone, configure, and start building your API in minutes — not hours.
 - **Environment validation** — Fail-fast on missing required env vars at startup
 
 ### 🏗 Architecture
+
 - **Factory pattern** — DRY CRUD operations (`getAll`, `getOne`, `createOne`, `updateOne`, `deleteOne`)
 - **QueryHelper** — Advanced filtering, search, sorting, field selection, and pagination
 - **Standardized responses** — JSend-compliant `sendSuccess`/`sendFail` helpers
@@ -36,6 +39,7 @@ Clone, configure, and start building your API in minutes — not hours.
 - **Request ID tracking** — Correlation IDs for distributed tracing
 
 ### 🚀 Production Ready
+
 - **Health check** endpoint — `GET /health` with DB status
 - **Graceful shutdown** — Handles `SIGTERM`, `unhandledRejection`, `uncaughtException`
 - **Compression** — Gzip response compression
@@ -46,6 +50,7 @@ Clone, configure, and start building your API in minutes — not hours.
 ## Quick Start
 
 ### Prerequisites
+
 - **Node.js** >= 18
 - **MongoDB** (local or cloud like [MongoDB Atlas](https://www.mongodb.com/atlas))
 
@@ -65,21 +70,21 @@ cp .env.example .env
 
 Edit `.env` with your values:
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PORT` | Server port | `5000` |
-| `DATABASE_URL` | MongoDB connection string | `mongodb://localhost:27017/express-boilerplate` |
-| `JWT_SECRET` | Secret for signing JWTs | *(change this!)* |
-| `JWT_EXPIRES_IN` | Access token expiration | `1d` |
-| `JWT_COOKIE_EXPIRES_IN` | Cookie expiration in days | `1` |
-| `FRONTEND_URL` | CORS allowed origin | `http://localhost:3000` |
-| `NODE_ENV` | Environment | `development` |
-| `LOG_LEVEL` | Pino log level | `debug` |
-| `EMAIL_HOST` | SMTP host | Mailtrap sandbox |
-| `EMAIL_PORT` | SMTP port | `2525` |
-| `EMAIL_USERNAME` | SMTP username | — |
-| `EMAIL_PASSWORD` | SMTP password | — |
-| `EMAIL_FROM` | Sender email | `noreply@yourapp.com` |
+| Variable                | Description               | Default                                         |
+| ----------------------- | ------------------------- | ----------------------------------------------- |
+| `PORT`                  | Server port               | `5000`                                          |
+| `DATABASE_URL`          | MongoDB connection string | `mongodb://localhost:27017/express-boilerplate` |
+| `JWT_SECRET`            | Secret for signing JWTs   | _(change this!)_                                |
+| `JWT_EXPIRES_IN`        | Access token expiration   | `1d`                                            |
+| `JWT_COOKIE_EXPIRES_IN` | Cookie expiration in days | `1`                                             |
+| `FRONTEND_URL`          | CORS allowed origin       | `http://localhost:3000`                         |
+| `NODE_ENV`              | Environment               | `development`                                   |
+| `LOG_LEVEL`             | Pino log level            | `debug`                                         |
+| `EMAIL_HOST`            | SMTP host                 | Mailtrap sandbox                                |
+| `EMAIL_PORT`            | SMTP port                 | `2525`                                          |
+| `EMAIL_USERNAME`        | SMTP username             | —                                               |
+| `EMAIL_PASSWORD`        | SMTP password             | —                                               |
+| `EMAIL_FROM`            | Sender email              | `noreply@yourapp.com`                           |
 
 ### 3. Start Development Server
 
@@ -87,52 +92,51 @@ Edit `.env` with your values:
 npm run dev
 ```
 
-
 ---
 
 ## API Endpoints
 
 ### Authentication
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `POST` | `/api/v1/auth/signup` | ❌ | Register a new user |
-| `POST` | `/api/v1/auth/login` | ❌ | Login with email & password |
-| `POST` | `/api/v1/auth/refresh` | ❌ | Refresh access token |
-| `POST` | `/api/v1/auth/forgot-password` | ❌ | Send password reset email |
-| `PATCH` | `/api/v1/auth/reset-password/:token` | ❌ | Reset password with token |
-| `POST` | `/api/v1/auth/logout` | ✅ | Logout (revokes refresh token) |
-| `PATCH` | `/api/v1/auth/change-password` | ✅ | Change password (requires current) |
+| Method  | Endpoint                             | Auth | Description                        |
+| ------- | ------------------------------------ | ---- | ---------------------------------- |
+| `POST`  | `/api/v1/auth/signup`                | ❌   | Register a new user                |
+| `POST`  | `/api/v1/auth/login`                 | ❌   | Login with email & password        |
+| `POST`  | `/api/v1/auth/refresh`               | ❌   | Refresh access token               |
+| `POST`  | `/api/v1/auth/forgot-password`       | ❌   | Send password reset email          |
+| `PATCH` | `/api/v1/auth/reset-password/:token` | ❌   | Reset password with token          |
+| `POST`  | `/api/v1/auth/logout`                | ✅   | Logout (revokes refresh token)     |
+| `PATCH` | `/api/v1/auth/change-password`       | ✅   | Change password (requires current) |
 
 ### Users
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `GET` | `/api/v1/users/me` | ✅ User | Get current user profile |
-| `PATCH` | `/api/v1/users/updateMe` | ✅ User | Update current user profile |
-| `DELETE` | `/api/v1/users/deleteMe` | ✅ User | Deactivate current user |
-| `GET` | `/api/v1/users` | ✅ Admin | List all users (with search/filter/pagination) |
-| `POST` | `/api/v1/users` | ✅ Admin | Create a user |
-| `GET` | `/api/v1/users/:id` | ✅ Admin | Get a user by ID |
-| `PATCH` | `/api/v1/users/:id` | ✅ Admin | Update a user by ID |
-| `DELETE` | `/api/v1/users/:id` | ✅ Admin | Delete a user by ID |
+| Method   | Endpoint                 | Auth     | Description                                    |
+| -------- | ------------------------ | -------- | ---------------------------------------------- |
+| `GET`    | `/api/v1/users/me`       | ✅ User  | Get current user profile                       |
+| `PATCH`  | `/api/v1/users/updateMe` | ✅ User  | Update current user profile                    |
+| `DELETE` | `/api/v1/users/deleteMe` | ✅ User  | Deactivate current user                        |
+| `GET`    | `/api/v1/users`          | ✅ Admin | List all users (with search/filter/pagination) |
+| `POST`   | `/api/v1/users`          | ✅ Admin | Create a user                                  |
+| `GET`    | `/api/v1/users/:id`      | ✅ Admin | Get a user by ID                               |
+| `PATCH`  | `/api/v1/users/:id`      | ✅ Admin | Update a user by ID                            |
+| `DELETE` | `/api/v1/users/:id`      | ✅ Admin | Delete a user by ID                            |
 
 ### System
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `GET` | `/health` | ❌ | Health check with DB status |
+| Method | Endpoint  | Auth | Description                 |
+| ------ | --------- | ---- | --------------------------- |
+| `GET`  | `/health` | ❌   | Health check with DB status |
 
 ### Query Parameters (on `GET /api/v1/users`)
 
-| Param | Example | Description |
-|-------|---------|-------------|
-| `search` | `?search=john` | Search across `email` and `role` |
-| `sort` | `?sort=-createdAt,email` | Sort by fields (prefix `-` for descending) |
-| `fields` | `?fields=email,role` | Select specific fields |
-| `page` | `?page=2` | Pagination page number |
-| `limit` | `?limit=10` | Results per page (max 100) |
-| Filter | `?role=admin` | Exact field matching |
+| Param          | Example                      | Description                                 |
+| -------------- | ---------------------------- | ------------------------------------------- |
+| `search`       | `?search=john`               | Search across `email` and `role`            |
+| `sort`         | `?sort=-createdAt,email`     | Sort by fields (prefix `-` for descending)  |
+| `fields`       | `?fields=email,role`         | Select specific fields                      |
+| `page`         | `?page=2`                    | Pagination page number                      |
+| `limit`        | `?limit=10`                  | Results per page (max 100)                  |
+| Filter         | `?role=admin`                | Exact field matching                        |
 | Filter (range) | `?createdAt[gte]=2024-01-01` | MongoDB operators: `gte`, `gt`, `lte`, `lt` |
 
 ---
@@ -174,13 +178,13 @@ npm run dev
 
 ## Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm start` | Start production server |
-| `npm run dev` | Start development server with hot reload |
-| `npm run lint` | Run Biome linter |
-| `npm run lint:fix` | Auto-fix lint issues |
-| `npm run format` | Format code with Biome |
+| Command            | Description                              |
+| ------------------ | ---------------------------------------- |
+| `npm start`        | Start production server                  |
+| `npm run dev`      | Start development server with hot reload |
+| `npm run lint`     | Run Biome linter                         |
+| `npm run lint:fix` | Auto-fix lint issues                     |
+| `npm run format`   | Format code with Biome                   |
 
 ---
 
